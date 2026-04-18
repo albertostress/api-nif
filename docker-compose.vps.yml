@@ -1,0 +1,102 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-api_nif}
+      POSTGRES_USER: ${POSTGRES_USER:-api_nif}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - api_nif_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-api_nif} -d ${POSTGRES_DB:-api_nif}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - api_nif_redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TRUST_PROXY: true
+      API_KEY: ${API_KEY:?API_KEY must be set in .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-api_nif}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-api_nif}?schema=public
+      REDIS_URL: redis://redis:6379
+      AGT_BASE_URL: ${AGT_BASE_URL:-https://portaldocontribuinte.minfin.gov.ao}
+      LOOKUP_WAIT_TIMEOUT_MS: ${LOOKUP_WAIT_TIMEOUT_MS:-15000}
+      LOOKUP_POLL_INTERVAL_MS: ${LOOKUP_POLL_INTERVAL_MS:-500}
+      LOOKUP_SESSION_TTL_SECONDS: ${LOOKUP_SESSION_TTL_SECONDS:-900}
+      LOOKUP_RESULT_TTL_SECONDS: ${LOOKUP_RESULT_TTL_SECONDS:-3600}
+      SCRAPER_TIMEOUT_MS: ${SCRAPER_TIMEOUT_MS:-20000}
+      SCRAPER_MAX_RETRIES: ${SCRAPER_MAX_RETRIES:-3}
+      SCRAPER_DELAY_MIN_MS: ${SCRAPER_DELAY_MIN_MS:-1000}
+      SCRAPER_DELAY_MAX_MS: ${SCRAPER_DELAY_MAX_MS:-2000}
+      SCRAPER_TLS_REJECT_UNAUTHORIZED: ${SCRAPER_TLS_REJECT_UNAUTHORIZED:-false}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-86400}
+    ports:
+      - '${API_PORT:-3010}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:3000/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_KEY: ${API_KEY:?API_KEY must be set in .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-api_nif}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-api_nif}?schema=public
+      REDIS_URL: redis://redis:6379
+      AGT_BASE_URL: ${AGT_BASE_URL:-https://portaldocontribuinte.minfin.gov.ao}
+      LOOKUP_WAIT_TIMEOUT_MS: ${LOOKUP_WAIT_TIMEOUT_MS:-15000}
+      LOOKUP_POLL_INTERVAL_MS: ${LOOKUP_POLL_INTERVAL_MS:-500}
+      LOOKUP_SESSION_TTL_SECONDS: ${LOOKUP_SESSION_TTL_SECONDS:-900}
+      LOOKUP_RESULT_TTL_SECONDS: ${LOOKUP_RESULT_TTL_SECONDS:-3600}
+      SCRAPER_TIMEOUT_MS: ${SCRAPER_TIMEOUT_MS:-20000}
+      SCRAPER_MAX_RETRIES: ${SCRAPER_MAX_RETRIES:-3}
+      SCRAPER_DELAY_MIN_MS: ${SCRAPER_DELAY_MIN_MS:-1000}
+      SCRAPER_DELAY_MAX_MS: ${SCRAPER_DELAY_MAX_MS:-2000}
+      SCRAPER_TLS_REJECT_UNAUTHORIZED: ${SCRAPER_TLS_REJECT_UNAUTHORIZED:-false}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-86400}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  api_nif_postgres_data:
+  api_nif_redis_data:

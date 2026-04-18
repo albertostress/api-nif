@@ -1,0 +1,124 @@
+{
+  "info": {
+    "name": "API NIF",
+    "description": "Collection para testar a API NIF via Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health",
+        "description": "Verifica se a API esta online."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status code is 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('response has ok status', function () {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property('status', 'ok');",
+              "  pm.expect(body).to.have.property('timestamp');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lookup NIF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "auth": {
+          "type": "apikey",
+          "apikey": [
+            {
+              "key": "key",
+              "value": "x-api-key",
+              "type": "string"
+            },
+            {
+              "key": "value",
+              "value": "{{apiKey}}",
+              "type": "string"
+            },
+            {
+              "key": "in",
+              "value": "header",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/v1/nif/{{nif}}",
+        "description": "Consulta o NIF angolano na API."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status code is 200 or 202', function () {",
+              "  pm.expect([200, 202]).to.include(pm.response.code);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test('response has nif', function () {",
+              "  pm.expect(body).to.have.property('nif');",
+              "});",
+              "",
+              "if (pm.response.code === 200) {",
+              "  pm.test('successful response contains lookup fields', function () {",
+              "    pm.expect(body).to.have.property('nome');",
+              "    pm.expect(body).to.have.property('tipo');",
+              "    pm.expect(body).to.have.property('estado');",
+              "    pm.expect(body).to.have.property('inadimplente');",
+              "    pm.expect(body).to.have.property('regime_iva');",
+              "    pm.expect(body).to.have.property('residencia');",
+              "    pm.expect(body).to.have.property('source', 'AGT');",
+              "    pm.expect(body).to.have.property('cached');",
+              "    pm.expect(body).to.have.property('timestamp');",
+              "  });",
+              "}",
+              "",
+              "if (pm.response.code === 202) {",
+              "  pm.test('pending response contains queue info', function () {",
+              "    pm.expect(body).to.have.property('status', 'processing');",
+              "    pm.expect(body).to.have.property('job_id');",
+              "    pm.expect(body).to.have.property('retry_after_seconds');",
+              "    pm.expect(body).to.have.property('timestamp');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "apiKey",
+      "value": "change-me"
+    },
+    {
+      "key": "nif",
+      "value": "000181960LA019"
+    }
+  ]
+}

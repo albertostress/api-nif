@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model NifRecord {
+  id           String   @id @default(cuid())
+  nif          String   @unique
+  nome         String
+  tipo         String
+  estado       String
+  inadimplente String
+  regime_iva   String
+  residencia   String
+  raw_html     String?  @db.Text
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@map("nif_records")
+  @@index([updated_at])
+}

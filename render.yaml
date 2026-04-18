@@ -1,0 +1,86 @@
+services:
+  - type: web
+    name: api-nif-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /health
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - fromGroup: api-nif-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: api-nif-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: api-nif-redis
+          type: keyvalue
+          property: connectionString
+
+  - type: worker
+    name: api-nif-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile.worker
+    region: frankfurt
+    plan: starter
+    maxShutdownDelaySeconds: 120
+    envVars:
+      - fromGroup: api-nif-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: api-nif-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: api-nif-redis
+          type: keyvalue
+          property: connectionString
+
+  - type: keyvalue
+    name: api-nif-redis
+    region: frankfurt
+    plan: starter
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+
+databases:
+  - name: api-nif-postgres
+    region: frankfurt
+    plan: basic-1gb
+    databaseName: api_nif
+    user: api_nif
+    ipAllowList: []
+
+envVarGroups:
+  - name: api-nif-shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_KEY
+        sync: false
+      - key: AGT_BASE_URL
+        value: https://portaldocontribuinte.minfin.gov.ao
+      - key: LOOKUP_WAIT_TIMEOUT_MS
+        value: "10000"
+      - key: LOOKUP_POLL_INTERVAL_MS
+        value: "1000"
+      - key: LOOKUP_SESSION_TTL_SECONDS
+        value: "86400"
+      - key: LOOKUP_RESULT_TTL_SECONDS
+        value: "86400"
+      - key: SCRAPER_TIMEOUT_MS
+        value: "30000"
+      - key: SCRAPER_MAX_RETRIES
+        value: "3"
+      - key: SCRAPER_DELAY_MIN_MS
+        value: "1000"
+      - key: SCRAPER_DELAY_MAX_MS
+        value: "2000"
+      - key: SCRAPER_TLS_REJECT_UNAUTHORIZED
+        value: "false"
+      - key: WORKER_CONCURRENCY
+        value: "2"
+      - key: CACHE_TTL_SECONDS
+        value: "86400"

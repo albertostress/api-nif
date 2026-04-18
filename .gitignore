@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+.DS_Store
+coverage
+tmp
+*.log
+prisma/dev.db
+prisma/dev.db-journal
+.turbo
+.cache
